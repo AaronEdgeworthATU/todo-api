@@ -21,7 +21,8 @@ jobs:
           java-version: "21"
           cache: maven
 
-      - name: Build and run tests
+      # verify also runs SpotBugs, which fails the build on any finding.
+      - name: Build, run tests and SpotBugs analysis
         run: ./mvnw -B verify
 
       - name: Upload test reports
@@ -31,8 +32,59 @@ jobs:
           name: test-reports
           path: target/surefire-reports/
 
+      - name: Upload SpotBugs report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: spotbugs-report
+          path: |
+            target/spotbugsXml.xml
+            target/spotbugsSarif.json
+
+      # Trivy pinned to the commit of release v0.36.0 (verified signed tag)
+      - name: Trivy dependency scan
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+          format: table
+          output: trivy-dependency-report.txt
+
       - name: Build Docker image (not pushed)
         run: docker build -t todo-api:${{ github.sha }} .
+
+      # Scans the image before publish runs, so a vulnerable image is never pushed.
+      - name: Trivy image scan
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: todo-api:${{ github.sha }}
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+          format: table
+          output: trivy-image-report.txt
+
+      - name: Show Trivy reports
+        if: always()
+        run: |
+          for f in trivy-dependency-report.txt trivy-image-report.txt; do
+            echo "===== $f ====="
+            if [ -f "$f" ]; then cat "$f"; else echo "(not produced - scan did not run)"; fi
+          done
+
+      - name: Upload Trivy reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: trivy-reports
+          path: trivy-*-report.txt
+          if-no-files-found: ignore
 
   publish:
     name: Publish image to GHCR
