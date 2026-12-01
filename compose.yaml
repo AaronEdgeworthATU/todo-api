@@ -1,0 +1,16 @@
+# Local environment: builds the image from the Dockerfile and runs it.
+# Usage: docker compose up --build -d
+services:
+  todo-api:
+    build: .
+    image: todo-api:local
+    container_name: todo-api
+    ports:
+      - "8080:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/actuator/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped

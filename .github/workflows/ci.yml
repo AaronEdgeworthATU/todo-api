@@ -30,3 +30,6 @@ jobs:
         with:
           name: test-reports
           path: target/surefire-reports/
+
+      - name: Build Docker image (not pushed)
+        run: docker build -t todo-api:${{ github.sha }} .
