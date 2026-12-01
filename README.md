@@ -1,0 +1,100 @@
+# Todo API – CI/CD pipeline example
+
+A to-do list REST API built with **Java 21**, **Spring Boot 4.2** and **Maven**, used to demonstrate a complete CI/CD pipeline. Tasks are held in memory, and the API lives under `/api/tasks`:
+
+| Method | Path | Result |
+|---|---|---|
+| `GET` | `/api/tasks` | List all tasks |
+| `GET` | `/api/tasks/{id}` | One task, or `404` |
+| `POST` | `/api/tasks` | Create a task: `201` with a `Location` header, or `400` for a blank title |
+| `PUT` | `/api/tasks/{id}` | Update a task, or `404` |
+| `DELETE` | `/api/tasks/{id}` | `204`, or `404` |
+
+## Pipeline overview
+
+| Stage | Tool | Where |
+|---|---|---|
+| Source control | Git, GitHub, a feature branch and pull request per change | this repository |
+| Build and test | Maven, JUnit 5, MockMvc, `@SpringBootTest` | `pom.xml`, `src/test/`, job `build-and-test` |
+| Static analysis | SpotBugs | `pom.xml` (runs in `verify`), `spotbugs-exclude.xml` |
+| Security scanning | Trivy (dependencies and image) | job `build-and-test` |
+| Container image | Docker multi-stage build | `Dockerfile`, `compose.yaml` |
+| Publish | GitHub Container Registry | job `publish` |
+| Deploy | kind (Kubernetes in GitHub Actions), kubectl | `k8s/`, job `deploy` |
+| Monitoring and logging | Actuator, Micrometer, Prometheus, Grafana | `application.properties`, `monitoring/`, `compose.yaml` |
+
+All CI/CD is in [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
+
+## How to run
+
+```powershell
+./mvnw verify                       # build, 14 tests and SpotBugs
+docker compose up --build -d        # app + Prometheus + Grafana
+docker compose logs -f todo-api     # follow the application logs
+docker compose down                 # stop everything
+```
+
+Example API calls in PowerShell:
+
+```powershell
+Invoke-RestMethod -Method Post -Uri http://localhost:8080/api/tasks -ContentType "application/json" -Body '{"title":"Buy milk"}'
+Invoke-RestMethod http://localhost:8080/api/tasks
+Invoke-RestMethod -Method Put -Uri http://localhost:8080/api/tasks/1 -ContentType "application/json" -Body '{"title":"Buy milk","completed":true}'
+Invoke-RestMethod -Method Delete -Uri http://localhost:8080/api/tasks/1
+```
+
+| Service | URL |
+|---|---|
+| API | http://localhost:8080/api/tasks |
+| Health | http://localhost:8080/actuator/health |
+| Metrics | http://localhost:8080/actuator/prometheus |
+| Prometheus targets | http://localhost:9090/targets |
+| Grafana dashboard | http://localhost:3000 |
+
+## How the pipeline behaves
+
+- **Every push to `main` or a `feature/**` branch, and every pull request into `main`,** runs `build-and-test`. That job compiles the code, runs the tests and SpotBugs, scans the dependencies with Trivy, builds the Docker image and scans the image with Trivy.
+- **`publish` and `deploy` run only on pushes to `main`,** which happens when a pull request is merged. Each depends on the job before it, so nothing is published or deployed unless every test and scan has passed. Both jobs have run successfully on `main`: the image was pushed to GHCR and deployed to kind, passing the rollout and health checks.
+- **Scans enforce quality.** SpotBugs fails the build on any finding. Trivy fails it on HIGH or CRITICAL vulnerabilities that have a fix available (`ignore-unfixed`).
+- **No stored secrets.** The registry login uses the short-lived `GITHUB_TOKEN` that GitHub issues for each run. The workflow defaults to read-only permissions, and only `publish` gets `packages: write`.
+- **Results stay available.** Test, SpotBugs and Trivy reports are uploaded as artifacts on every run, including failed ones, and the deploy job always prints pod status and logs.
+
+## Container and Kubernetes notes
+
+**Dockerfile**
+- **Multi-stage build.** A JDK stage builds the jar; the final image contains only a JRE and the jar.
+- **Minimal base image.** The runtime uses `eclipse-temurin:21-jre-alpine`, and `apk upgrade` applies Alpine security fixes released after the base image was built.
+- **Non-root.** The app runs as an unprivileged `app` user.
+- **Health check.** Docker polls `/actuator/health`, and the heap is sized from the container's memory limit (`MaxRAMPercentage=75`).
+
+**`k8s/deployment.yaml`**
+- One replica.
+- Readiness and liveness probes on `/actuator/health`.
+- Resource requests of 250m CPU and 256Mi memory, with a 512Mi memory limit.
+- Runs as non-root uid 100, with privilege escalation disabled and all Linux capabilities dropped.
+- `imagePullPolicy: IfNotPresent`, so the cluster runs the image loaded into it without registry credentials. CI replaces `:latest` with the commit SHA.
+
+**`k8s/service.yaml`** is a ClusterIP Service mapping port 80 to the container's 8080.
+
+## Design choices
+
+- **Version control.** Each pipeline layer was developed on its own feature branch and merged through a pull request, so every change was built and tested by CI before reaching `main`, and the history shows how the pipeline was built up step by step.
+- **Testing.** I combined three levels of test so failures point at the right place. Service unit tests check the business logic. MockMvc tests check HTTP behaviour (status codes, headers, JSON) with the service mocked. An integration test starts the full application and takes a task through its whole lifecycle, catching problems between the layers that mocked tests can't see. That was demonstrated with a deliberately broken branch: the integration test failed while the mocked tests still passed.
+- **Static analysis and security.** To catch problems in the code and in its dependencies I used two complementary tools. SpotBugs analyses the compiled code for bugs, and Trivy checks both the Maven dependencies and the finished image for known vulnerabilities. Both are enforced rather than advisory: a finding fails the pipeline. The image scan runs before anything is published, so a vulnerable image never reaches the registry. Trivy did block an image with a HIGH OpenSSL vulnerability, which was fixed with `apk upgrade`. Third-party actions are pinned to a verified commit SHA to reduce supply-chain risk.
+- **Containerisation.** To keep the image small and limit what an attacker could use, I used a multi-stage build with a JRE-only Alpine runtime that runs as a non-root user. Docker Compose gives a one-command local environment that matches what CI builds.
+- **Deployment.** To make deployment automatic and reproducible without a paid cloud account, every merge to `main` creates a fresh kind cluster in GitHub Actions and deploys the declarative manifests in `k8s/`. The cluster runs the image tagged with the exact commit SHA, so the running version is always traceable to the tested code. The pipeline only reports success once the rollout completes and `/actuator/health` responds.
+- **Monitoring and logging.** To give visibility into the running application, I used Spring Boot Actuator with the Micrometer Prometheus registry, which exposes request, latency and JVM metrics with very little code. Prometheus collects them every 5 seconds, and Grafana visualises them on a dashboard provisioned from files in the repository, so no manual setup is needed. The service logs every create, update and delete, and these logs are viewable with `docker compose logs`.
+
+## Known limitations
+
+- Prometheus and Grafana monitor the **local Compose** copy of the app, not the temporary kind cluster, which is deleted at the end of each CI run.
+- There is **no alerting**: no Prometheus alert rules or notifications.
+- There is **no infrastructure-as-code tool** such as Terraform. The kind cluster and the manifests are declarative, but no cloud infrastructure is provisioned.
+- Grafana's **default `admin`/`admin` login and anonymous read-only access are for local demos only**.
+- There is **one SpotBugs suppression**, `EI_EXPOSE_REP2` on the `TaskController` constructor. It's a false positive caused by Spring constructor injection, and the reason is documented in `spotbugs-exclude.xml`.
+- GitHub Actions shows **deprecation warnings** about Node 20-based actions and `actions/setup-java@v4`.
+- Data is **in memory**, so it's lost when the app restarts.
+
+## AI use
+
+Claude (Anthropic) was used to help generate code and configuration in this repository. I reviewed, tested and committed every change myself. Claude's integration into VSCode was used for codew generation, torubleshooting and bugfixing. Decisions on techstack, libraries and APIs was made by myself.
