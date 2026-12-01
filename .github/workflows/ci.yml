@@ -61,9 +61,71 @@ jobs:
         with:
           context: .
           push: true
+          # Single-platform image without an attestation manifest, so
+          # `kind load docker-image` can import it cleanly.
+          provenance: false
           tags: |
             ${{ env.IMAGE }}:${{ github.sha }}
             ${{ env.IMAGE }}:latest
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
+
+  deploy:
+    name: Deploy to kind cluster
+    needs: publish
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    env:
+      IMAGE: ghcr.io/aaronedgeworthatu/todo-api:${{ github.sha }}
+      CLUSTER: todo-cluster
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Create kind cluster
+        uses: helm/kind-action@v1
+        with:
+          cluster_name: ${{ env.CLUSTER }}
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Pull image and load it into kind
+        run: |
+          docker pull "$IMAGE"
+          kind load docker-image "$IMAGE" --name "$CLUSTER"
+
+      - name: Apply manifests
+        run: |
+          sed "s|todo-api:latest|todo-api:${{ github.sha }}|" k8s/deployment.yaml | kubectl apply -f -
+          kubectl apply -f k8s/service.yaml
+
+      - name: Wait for rollout
+        run: kubectl rollout status deployment/todo-api --timeout=180s
+
+      - name: Check /actuator/health
+        run: |
+          kubectl port-forward service/todo-api 8080:80 > /dev/null 2>&1 &
+          for i in $(seq 1 15); do
+            if curl -sf http://localhost:8080/actuator/health; then
+              echo
+              echo "Health check passed"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Health check failed"
+          exit 1
+
+      - name: Show pod status and logs
+        if: always()
+        run: |
+          kubectl get deployments,pods,services -o wide
+          kubectl logs deployment/todo-api --tail=100 || true
