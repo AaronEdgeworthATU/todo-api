@@ -1,0 +1,17 @@
+# Build output and VCS/CI metadata are not needed in the build context
+target/
+.git/
+.github/
+.gitattributes
+.gitignore
+
+# IDE and OS files
+.idea/
+.vscode/
+*.iml
+.DS_Store
+
+# Docs and Docker files themselves
+*.md
+Dockerfile
+.dockerignore
