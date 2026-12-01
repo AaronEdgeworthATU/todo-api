@@ -14,3 +14,31 @@ services:
       retries: 5
       start_period: 30s
     restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    container_name: prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    depends_on:
+      - todo-api
+
+  grafana:
+    image: grafana/grafana:13.2.7
+    container_name: grafana
+    ports:
+      - "3000:3000"
+    environment:
+      # LOCAL DEMO ONLY: anonymous read-only viewing so the dashboard opens
+      # without logging in. Admin login stays at Grafana's default
+      # (admin/admin), which must never be used outside a local machine.
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/todo-api.json
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/etc/grafana/dashboards:ro
+    depends_on:
+      - prometheus
