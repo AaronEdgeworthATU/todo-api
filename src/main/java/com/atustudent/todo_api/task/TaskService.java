@@ -34,7 +34,7 @@ public class TaskService {
 		String title = requireTitle(request);
 		boolean completed = request.completed() != null && request.completed();
 		Task task = new Task(nextId.getAndIncrement(), title, completed);
-		tasks.put(task.id(), task);
+		// tasks.put(task.id(), task);  // DELIBERATE BUG for CI failure demo - do not merge
 		log.info("Created task id={}", task.id());
 		return task;
 	}
