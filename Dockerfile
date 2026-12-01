@@ -19,6 +19,9 @@ RUN ./mvnw -B -q package -DskipTests && cp target/*.jar app.jar
 FROM eclipse-temurin:21-jre-alpine
 WORKDIR /app
 
+# Apply Alpine security fixes released after the base image was built (e.g. OpenSSL).
+RUN apk upgrade --no-cache
+
 # Run as an unprivileged user instead of root.
 RUN addgroup -S app && adduser -S app -G app
 COPY --from=build --chown=app:app /workspace/app.jar app.jar
