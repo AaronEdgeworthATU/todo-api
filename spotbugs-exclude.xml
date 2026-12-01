@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  SpotBugs suppressions. Each entry is kept as narrow as possible and
+  must state why it is not a real bug.
+-->
+<FindBugsFilter>
+  <!--
+    EI_EXPOSE_REP2 on TaskController's constructor: SpotBugs flags storing
+    the injected TaskService because it is mutable. This is Spring
+    constructor injection of a shared singleton bean; the controller must
+    hold that same instance, so copying it would be wrong. False positive.
+  -->
+  <Match>
+    <Class name="com.atustudent.todo_api.task.TaskController"/>
+    <Method name="&lt;init&gt;"/>
+    <Bug pattern="EI_EXPOSE_REP2"/>
+  </Match>
+</FindBugsFilter>
