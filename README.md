@@ -22,7 +22,7 @@ A to-do list REST API built with **Java 21**, **Spring Boot 4.2** and **Maven**,
 | Container image | Docker multi-stage build | `Dockerfile`, `compose.yaml` |
 | Publish | GitHub Container Registry | job `publish` |
 | Deploy | kind (Kubernetes in GitHub Actions), kubectl | `k8s/`, job `deploy` |
-| Monitoring and logging | Actuator, Micrometer, Prometheus, Grafana | `application.properties`, `monitoring/`, `compose.yaml` |
+| Monitoring and logging | Actuator, Micrometer, Prometheus (with an alert rule), Grafana | `application.properties`, `monitoring/` (incl. `alerts.yml`), `compose.yaml` |
 
 All CI/CD is in [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
 
@@ -55,6 +55,7 @@ The same calls are available as a **Postman collection** in [`postman/collection
 | Health | http://localhost:8080/actuator/health |
 | Metrics | http://localhost:8080/actuator/prometheus |
 | Prometheus targets | http://localhost:9090/targets |
+| Prometheus alerts | http://localhost:9090/alerts |
 | Grafana dashboard | http://localhost:3000 |
 
 ## How the pipeline behaves
@@ -90,12 +91,12 @@ The same calls are available as a **Postman collection** in [`postman/collection
 - **Static analysis and security.** To catch problems in the code and in its dependencies I used two complementary tools. SpotBugs analyses the compiled code for bugs, and Trivy checks both the Maven dependencies and the finished image for known vulnerabilities. Both are enforced rather than advisory: a SpotBugs finding at medium confidence or higher, or a fixable HIGH or CRITICAL vulnerability, fails the pipeline. The image scan runs before anything is published, so a vulnerable image never reaches the registry. Trivy did block an image with a HIGH OpenSSL vulnerability, which was fixed with `apk upgrade`. The Trivy action is pinned to the commit SHA of a verified release to reduce supply-chain risk. The other actions use version tags.
 - **Containerisation.** To keep the image small and limit what an attacker could use, I used a multi-stage build with a JRE-only Alpine runtime that runs as a non-root user. Docker Compose gives a one-command local environment that matches what CI builds.
 - **Deployment.** To make deployment automatic and reproducible without a paid cloud account, every merge to `main` creates a fresh kind cluster in GitHub Actions and deploys the declarative manifests in `k8s/`. The cluster runs the image tagged with the exact commit SHA, so the running version is always traceable to the tested code. The pipeline only reports success once the rollout completes and `/actuator/health` responds.
-- **Monitoring and logging.** To give visibility into the running application, I used Spring Boot Actuator with the Micrometer Prometheus registry, which exposes request, latency and JVM metrics with very little code. Prometheus collects them every 5 seconds, and Grafana visualises them on a dashboard provisioned from files in the repository, so no manual setup is needed. The service logs every create, update and delete, and these logs are viewable with `docker compose logs`.
+- **Monitoring and logging.** To give visibility into the running application, I used Spring Boot Actuator with the Micrometer Prometheus registry, which exposes request, latency and JVM metrics with very little code. Prometheus collects them every 5 seconds, and Grafana visualises them on a dashboard provisioned from files in the repository, so no manual setup is needed. To flag an outage, an alert rule in `monitoring/alerts.yml` (`TodoApiDown`) moves to Pending as soon as Prometheus can't reach the app, and to Firing after 30 seconds, which is long enough to ignore a brief restart. The service logs every create, update and delete, and these logs are viewable with `docker compose logs`.
 
 ## Known limitations
 
 - Prometheus and Grafana monitor the **local Compose** copy of the app, not the temporary kind cluster, which is deleted at the end of each CI run.
-- There is **no alerting**: no Prometheus alert rules or notifications.
+- **Alerts show in the Prometheus UI only.** There is one alert rule (`TodoApiDown`) but no Alertmanager, so no notifications (email, Slack and so on) are sent.
 - There is **no infrastructure-as-code tool** such as Terraform. The kind cluster and the manifests are declarative, but no cloud infrastructure is provisioned.
 - Grafana's **default `admin`/`admin` login and anonymous read-only access are for local demos only**.
 - There is **one SpotBugs suppression**, `EI_EXPOSE_REP2` on the `TaskController` constructor. It's a false positive caused by Spring constructor injection, and the reason is documented in `spotbugs-exclude.xml`.
