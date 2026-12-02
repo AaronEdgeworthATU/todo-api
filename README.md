@@ -44,6 +44,8 @@ Invoke-RestMethod -Method Put -Uri http://localhost:8080/api/tasks/2 -ContentTyp
 Invoke-RestMethod -Method Delete -Uri http://localhost:8080/api/tasks/3
 ```
 
+The same calls are available as a **Postman collection** in [`postman/collections/Todo API/`](postman/collections/Todo%20API/), stored in Postman's file format with one file per request. Opening the repo folder as a Postman workspace loads it automatically. The eight requests run in order: health check, list, create, get, update, delete, then a `404` and a `400` example. Each has a status code test, and creating a task saves its id for the requests that follow.
+
 `docker compose restart todo-api` resets the data to the five sample tasks. Setting `app.demo-data.enabled=false` starts the app empty.
 
 | Service | URL |
@@ -103,4 +105,4 @@ Invoke-RestMethod -Method Delete -Uri http://localhost:8080/api/tasks/3
 
 ## AI use
 
-Claude (Anthropic) was used to help generate code and configuration in this repository. I reviewed, tested and committed every change myself. Claude's integration into VSCode was used for codew generation, torubleshooting and bugfixing. Decisions on techstack, libraries and APIs was made by myself.
+Claude (Anthropic) was used to help generate code and configuration in this repository. I reviewed, tested and committed every change myself. Claude's integration into VS Code was used for code generation, troubleshooting and bug fixing. Decisions on the tech stack, libraries and APIs were made by myself.
