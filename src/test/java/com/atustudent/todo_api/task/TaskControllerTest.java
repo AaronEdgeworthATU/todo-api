@@ -37,8 +37,8 @@ class TaskControllerTest {
 	@Test
 	void listReturnsAllTasks() throws Exception {
 		when(service.findAll()).thenReturn(List.of(
-				new Task(1, "Buy milk", false),
-				new Task(2, "Walk dog", true)));
+				new Task(1, "Buy milk", "09:00", "Semi-skimmed", false),
+				new Task(2, "Walk dog", null, null, true)));
 
 		mockMvc.perform(get("/api/tasks"))
 				.andExpect(status().isOk())
@@ -49,12 +49,14 @@ class TaskControllerTest {
 
 	@Test
 	void getReturnsTaskWhenFound() throws Exception {
-		when(service.findById(1)).thenReturn(Optional.of(new Task(1, "Buy milk", false)));
+		when(service.findById(1)).thenReturn(Optional.of(new Task(1, "Buy milk", "09:00", "Semi-skimmed", false)));
 
 		mockMvc.perform(get("/api/tasks/1"))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.id").value(1))
-				.andExpect(jsonPath("$.title").value("Buy milk"));
+				.andExpect(jsonPath("$.title").value("Buy milk"))
+				.andExpect(jsonPath("$.time").value("09:00"))
+				.andExpect(jsonPath("$.notes").value("Semi-skimmed"));
 	}
 
 	@Test
@@ -67,7 +69,7 @@ class TaskControllerTest {
 
 	@Test
 	void createReturns201WithLocationHeader() throws Exception {
-		when(service.create(any(TaskRequest.class))).thenReturn(new Task(5, "New task", false));
+		when(service.create(any(TaskRequest.class))).thenReturn(new Task(5, "New task", null, null, false));
 
 		mockMvc.perform(post("/api/tasks")
 						.contentType(MediaType.APPLICATION_JSON)
