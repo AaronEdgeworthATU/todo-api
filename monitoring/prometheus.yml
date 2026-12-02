@@ -7,6 +7,12 @@ global:
 rule_files:
   - /etc/prometheus/alerts.yml
 
+# Firing alerts are sent to Alertmanager, which emails them
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager:9093"]
+
 scrape_configs:
   - job_name: todo-api
     metrics_path: /actuator/prometheus
