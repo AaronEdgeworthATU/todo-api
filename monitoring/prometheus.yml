@@ -3,6 +3,10 @@ global:
   scrape_interval: 5s
   evaluation_interval: 5s
 
+# Alert rules, evaluated every 5 seconds
+rule_files:
+  - /etc/prometheus/alerts.yml
+
 scrape_configs:
   - job_name: todo-api
     metrics_path: /actuator/prometheus

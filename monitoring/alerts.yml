@@ -1,0 +1,14 @@
+# Prometheus alert rules. Firing alerts show at http://localhost:9090/alerts.
+# There is no Alertmanager, so no notifications are sent.
+groups:
+  - name: todo-api
+    rules:
+      - alert: TodoApiDown
+        # up is 1 when Prometheus can scrape the app, 0 when it can't
+        expr: up{job="todo-api"} == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: Todo API is down
+          description: Prometheus has not been able to scrape the Todo API at {{ $labels.instance }} for more than 30 seconds.
