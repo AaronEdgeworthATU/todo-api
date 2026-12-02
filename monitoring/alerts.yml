@@ -1,5 +1,6 @@
 # Prometheus alert rules. Firing alerts show at http://localhost:9090/alerts.
-# There is no Alertmanager, so no notifications are sent.
+# Alertmanager emails them to a local Mailpit inbox (http://localhost:8025)
+# for demonstration.
 groups:
   - name: todo-api
     rules:

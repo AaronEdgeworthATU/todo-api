@@ -1,0 +1,39 @@
+# Alertmanager receives firing alerts from Prometheus and emails them.
+# LOCAL DEMO ONLY: email goes to Mailpit, a fake SMTP server with a web
+# inbox at http://localhost:8025, so no real credentials or addresses
+# are used. Production would point smarthost at a real SMTP server and
+# load its credentials from a secret, never from this file.
+route:
+  receiver: email
+  # One email per alert type, so the subject can name the alert
+  group_by: [alertname]
+  group_wait: 5s
+  # Short so the resolved email arrives quickly during a demo
+  group_interval: 30s
+  repeat_interval: 1h
+
+receivers:
+  - name: email
+    email_configs:
+      - to: oncall@example.com
+        from: alerts@todo-api.local
+        smarthost: mailpit:1025
+        require_tls: false
+        send_resolved: true
+        headers:
+          Subject: '[{{ .Status | toUpper }}] {{ .CommonLabels.alertname }}: {{ .CommonAnnotations.summary }}'
+        # Plain text only, no HTML part
+        html: ''
+        text: |-
+          {{ if eq .Status "firing" }}This alert is firing.{{ else }}This alert has resolved.{{ end }}
+          {{ range .Alerts }}
+          Alert:       {{ .Labels.alertname }}
+          Status:      {{ .Status }}
+          Severity:    {{ .Labels.severity }}
+          Summary:     {{ .Annotations.summary }}
+          Description: {{ .Annotations.description }}
+          Started:     {{ .StartsAt.Format "2006-01-02 15:04:05 MST" }}
+          {{- if eq .Status "resolved" }}
+          Resolved:    {{ .EndsAt.Format "2006-01-02 15:04:05 MST" }}
+          {{- end }}
+          {{ end }}
