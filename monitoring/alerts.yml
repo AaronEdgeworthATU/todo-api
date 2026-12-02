@@ -12,3 +12,15 @@ groups:
         annotations:
           summary: Todo API is down
           description: Prometheus has not been able to scrape the Todo API at {{ $labels.instance }} for more than 30 seconds.
+      - alert: HighTraffic
+        # Requests per second to the task list. The home page polls this
+        # every 3 seconds (about 0.33/s per open window), so 0.5/s means
+        # two or more windows are open. Tuned for demonstration; in
+        # production the threshold would come from a measured baseline.
+        expr: sum(rate(http_server_requests_seconds_count{uri="/api/tasks",method="GET"}[30s])) > 0.5
+        for: 15s
+        labels:
+          severity: warning
+        annotations:
+          summary: High traffic on the Todo API
+          description: The task list is receiving {{ $value | printf "%.2f" }} requests per second, above the 0.5 threshold.
