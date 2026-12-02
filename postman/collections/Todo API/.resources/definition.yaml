@@ -1,0 +1,5 @@
+$kind: collection
+description: Requests for the Todo API demo. Run them in order with /home open alongside. Start the app first with `docker compose up --build -d`.
+variables:
+  baseUrl: http://localhost:8080
+  taskId: "1"

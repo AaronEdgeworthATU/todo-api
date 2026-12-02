@@ -33,7 +33,8 @@ public class TaskService {
 	public Task create(TaskRequest request) {
 		String title = requireTitle(request);
 		boolean completed = request.completed() != null && request.completed();
-		Task task = new Task(nextId.getAndIncrement(), title, completed);
+		Task task = new Task(nextId.getAndIncrement(), title,
+				clean(request.time()), clean(request.notes()), completed);
 		tasks.put(task.id(), task);
 		log.info("Created task id={}", task.id());
 		return task;
@@ -44,6 +45,8 @@ public class TaskService {
 		Task updated = tasks.computeIfPresent(id, (key, existing) -> new Task(
 				id,
 				title,
+				request.time() != null ? clean(request.time()) : existing.time(),
+				request.notes() != null ? clean(request.notes()) : existing.notes(),
 				request.completed() != null ? request.completed() : existing.completed()));
 		if (updated != null) {
 			log.info("Updated task id={}", id);
@@ -64,5 +67,10 @@ public class TaskService {
 			throw new IllegalArgumentException("title must not be blank");
 		}
 		return request.title().strip();
+	}
+
+	/** Trims optional text; null or blank becomes null (shown as empty). */
+	private static String clean(String value) {
+		return value == null || value.isBlank() ? null : value.strip();
 	}
 }

@@ -1,0 +1,23 @@
+$kind: http-request
+description: Creates a task and saves its id in the taskId variable for the next requests.
+url: "{{baseUrl}}/api/tasks"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "title": "Record demo video",
+      "time": "20:00",
+      "notes": "Show the pipeline"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status is 201", () => pm.response.to.have.status(201));
+      pm.test("Location header is set", () => pm.response.to.have.header("Location"));
+      // Remember the new id so the requests below act on this task
+      pm.collectionVariables.set("taskId", pm.response.json().id);
+    language: text/javascript
+order: 3000

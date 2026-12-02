@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Todo List</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 2rem; color: #222; }
+    h1 { margin-bottom: 0.25rem; }
+    .info { color: #666; margin-top: 0; }
+    table { border-collapse: collapse; width: 100%; max-width: 900px; }
+    th, td { border: 1px solid #ccc; padding: 0.5rem 0.75rem; text-align: left; }
+    th { background: #f0f0f0; }
+    tr.done td { color: #888; text-decoration: line-through; }
+    td.status { text-decoration: none; text-align: center; }
+    #error { color: #b00020; }
+  </style>
+</head>
+<body>
+  <h1>Todo List</h1>
+  <p class="info">Live data from <code>GET /api/tasks</code>, refreshed every 3 seconds.
+     Last updated: <span id="updated">-</span></p>
+  <p id="error"></p>
+
+  <table>
+    <thead>
+      <tr><th>#</th><th>Task</th><th>Time</th><th>Notes</th><th>Done</th></tr>
+    </thead>
+    <tbody id="tasks">
+      <tr><td colspan="5">Loading...</td></tr>
+    </tbody>
+  </table>
+
+  <script>
+    // Build one table cell. textContent is used so task text is never run as HTML.
+    function cell(text, className) {
+      const td = document.createElement("td");
+      td.textContent = text ?? "";
+      if (className) td.className = className;
+      return td;
+    }
+
+    async function loadTasks() {
+      const body = document.getElementById("tasks");
+      const error = document.getElementById("error");
+      try {
+        const response = await fetch("/api/tasks");
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        const tasks = await response.json();
+
+        body.replaceChildren();
+        if (tasks.length === 0) {
+          const row = body.insertRow();
+          const td = cell("No tasks yet.");
+          td.colSpan = 5;
+          row.append(td);
+        }
+        for (const task of tasks) {
+          const row = body.insertRow();
+          if (task.completed) row.className = "done";
+          row.append(
+            cell(task.id),
+            cell(task.title),
+            cell(task.time),
+            cell(task.notes),
+            cell(task.completed ? "✓" : "", "status"));
+        }
+        error.textContent = "";
+        document.getElementById("updated").textContent = new Date().toLocaleTimeString();
+      } catch (e) {
+        error.textContent = "Could not load tasks (" + e.message + "). Is the API running?";
+      }
+    }
+
+    loadTasks();
+    setInterval(loadTasks, 3000);
+  </script>
+</body>
+</html>

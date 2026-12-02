@@ -32,9 +32,11 @@ class TaskApiIntegrationTest {
 		// Create
 		String location = mockMvc.perform(post("/api/tasks")
 						.contentType(MediaType.APPLICATION_JSON)
-						.content("{\"title\":\"Integration task\"}"))
+						.content("{\"title\":\"Integration task\",\"time\":\"09:30\",\"notes\":\"Check it saves\"}"))
 				.andExpect(status().isCreated())
 				.andExpect(jsonPath("$.title").value("Integration task"))
+				.andExpect(jsonPath("$.time").value("09:30"))
+				.andExpect(jsonPath("$.notes").value("Check it saves"))
 				.andExpect(jsonPath("$.completed").value(false))
 				.andReturn().getResponse().getHeader("Location");
 		assertThat(location).startsWith("/api/tasks/");

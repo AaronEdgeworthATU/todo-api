@@ -1,0 +1,21 @@
+$kind: http-request
+description: Title is required. Fields left out (notes here) keep their value; send "" to clear one.
+url: "{{baseUrl}}/api/tasks/{{taskId}}"
+method: PUT
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "title": "Record demo video",
+      "time": "20:30",
+      "completed": true
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status is 200", () => pm.response.to.have.status(200));
+      pm.test("Task is completed", () => pm.expect(pm.response.json().completed).to.be.true);
+    language: text/javascript
+order: 5000
