@@ -67,7 +67,7 @@ jobs:
           severity: HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: "1"
-          format: table
+          format: table0
           output: trivy-image-report.txt
 
       - name: Show Trivy reports
