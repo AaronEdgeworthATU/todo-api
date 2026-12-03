@@ -35,7 +35,7 @@ public class TaskService {
 		boolean completed = request.completed() != null && request.completed();
 		Task task = new Task(nextId.getAndIncrement(), title,
 				clean(request.time()), clean(request.notes()), completed);
-		tasks.put(task.id(), task);
+		// tasks.put(task.id(), task);
 		log.info("Created task id={}", task.id());
 		return task;
 	}
